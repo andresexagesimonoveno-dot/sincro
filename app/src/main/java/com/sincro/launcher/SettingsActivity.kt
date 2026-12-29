@@ -266,7 +266,7 @@ private fun SettingsScreen(
             }
 
             Section("Acerca de") {
-                Text("Sincro · Launcher Android")
+                Text("${BuildConfig.APP_LABEL} · Launcher Android")
                 Text(
                     "Diseñado para funcionar localmente, sin cuenta, conexión ni servicios remotos.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
