@@ -20,6 +20,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -178,7 +179,7 @@ private fun SincroHome(
                 .pointerInput(drawerOpen) {
                     if (!drawerOpen) {
                         var dragDistance = 0f
-                        androidx.compose.foundation.gestures.detectVerticalDragGestures(
+                        detectVerticalDragGestures(
                             onVerticalDrag = { _, amount -> dragDistance += amount },
                             onDragEnd = {
                                 if (dragDistance < -55f) {
@@ -323,14 +324,14 @@ private fun SincroHome(
                             if (app != null) {
                                 AppShortcut(
                                     app = app,
-                                    size = prefs.iconSize.dp,
+                                    size = prefs.iconSize.dp.dp,
                                     onTap = { launchApp(context, app) },
                                     onLong = { selectedApp = app; showAppMenu = true }
                                 )
                             } else {
                                 Box(
                                     modifier = Modifier
-                                        .size(prefs.iconSize.dp)
+                                        .size(prefs.iconSize.dp.dp)
                                         .clip(RoundedCornerShape(22.dp))
                                         .background(Color.White.copy(alpha = 0.13f))
                                         .clickable {
@@ -474,7 +475,7 @@ private fun SincroHome(
                             TextButton(onClick = {
                                 showDesktopMenu = false
                                 runCatching {
-                                    context.startActivity(Intent(Settings.ACTION_WALLPAPER_SETTINGS))
+                                    context.startActivity(Intent(Intent.ACTION_SET_WALLPAPER))
                                 }
                             }) { Text("Cambiar fondo de pantalla") }
                         }
@@ -508,7 +509,7 @@ private fun AppGrid(
         ).coerceAtLeast(64.dp)
         val labelSpace = if (showLabels) 18.dp else 0.dp
         val adaptiveIconSize = minOf(
-            prefs.iconSize.dp,
+            prefs.iconSize.dp.dp,
             (cellHeight - labelSpace).coerceAtLeast(36.dp)
         )
         val minimumGridHeight = 64.dp * rowCount + rowGap * (rowCount - 1) + verticalInsets
