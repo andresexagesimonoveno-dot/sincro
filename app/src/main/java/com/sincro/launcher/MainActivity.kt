@@ -143,10 +143,12 @@ private fun SincroHome(
         }
     }
 
-    BackHandler(enabled = drawerOpen || pagerState.currentPage > 0) {
+    // Keep the HOME activity alive on Back; close the drawer first, otherwise
+    // return to the first home page.
+    BackHandler(enabled = true) {
         if (drawerOpen) {
             drawerOpen = false
-        } else {
+        } else if (pagerState.currentPage > 0) {
             coroutineScope.launch { pagerState.animateScrollToPage(0) }
         }
     }
@@ -206,14 +208,20 @@ private fun SincroHome(
             }
 
             Box(
-                Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(
-                        listOf(
-                            (if (dark) Color(0xFF09101F) else Color(0xFFCFD9EB)).copy(alpha = if (wallpaper == null) 0.98f else 0.48f),
-                            (if (dark) Color(0xFF101522) else Color(0xFFE8EDF6)).copy(alpha = if (wallpaper == null) 0.97f else 0.62f)
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                (if (dark) Color(0xFF09101F) else Color(0xFFCFD9EB)).copy(alpha = if (wallpaper == null) 0.98f else 0.48f),
+                                (if (dark) Color(0xFF101522) else Color(0xFFE8EDF6)).copy(alpha = if (wallpaper == null) 0.97f else 0.62f)
+                            )
                         )
                     )
-                )
+                    .combinedClickable(
+                        onClick = { },
+                        onLongClick = { showDesktopMenu = true }
+                    )
             )
 
             Column(
