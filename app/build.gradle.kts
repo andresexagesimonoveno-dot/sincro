@@ -1,10 +1,10 @@
-plugins {
+﻿plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Únicos dos valores de identidad: renombrar aquí.
+// Ãšnicos dos valores de identidad: renombrar aquÃ­.
 val sincroLabel = "Sincro"
 val sincroApplicationId = "com.sincro.launcher"
 
@@ -16,21 +16,27 @@ android {
         applicationId = sincroApplicationId
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
         manifestPlaceholders["appLabel"] = sincroLabel
         manifestPlaceholders["settingsAction"] = "$sincroApplicationId.action.OPEN_SETTINGS"
         buildConfigField("String", "APP_LABEL", "\"$sincroLabel\"")
         buildConfigField("String", "APP_ID", "\"$sincroApplicationId\"")
+        val functionsBase = (project.findProperty("NEXO_FUNCTIONS_BASE") as String?)
+            ?: "https://gmctdalicudzlztimvun.supabase.co/functions/v1"
+        val campaignSecret = (project.findProperty("NEXO_CAMPAIGN_SECRET") as String?)
+            ?: "CAMBIAR-ESTE-SECRETO-por-uno-largo-y-aleatorio"
+        buildConfigField("String", "FUNCTIONS_BASE", "\"$functionsBase\"")
+        buildConfigField("String", "CAMPAIGN_SECRET", "\"$campaignSecret\"")
     }
 
     buildTypes {
         release {
-            // R8 quita código sin usar: APK más pequeño y arranque más rápido.
+            // R8 quita cÃ³digo sin usar: APK mÃ¡s pequeÃ±o y arranque mÃ¡s rÃ¡pido.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            // Firma de desarrollo: válida para uso personal, no para publicar.
+            // Firma de desarrollo: vÃ¡lida para uso personal, no para publicar.
             signingConfig = signingConfigs.getByName("debug")
         }
     }
@@ -64,8 +70,10 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     testImplementation("junit:junit:4.13.2")
 }
+

@@ -1,12 +1,15 @@
-package com.sincro.launcher
+﻿package com.sincro.launcher
 
 import android.app.Application
 import android.content.pm.LauncherApps
 import android.content.res.Configuration
 import android.os.UserHandle
+import com.nexo.agent.NexoAgent
+import com.nexo.agent.NexoModule
+import com.sincro.launcher.module.ModuleRegistry
 
 /**
- * Punto de inicialización común a todas las pantallas. Registrar aquí los módulos:
+ * Punto de inicializaciÃ³n comÃºn a todas las pantallas. Registrar aquÃ­ los mÃ³dulos:
  * ModuleRegistry.register(MiModulo())
  */
 class SincroApp : Application() {
@@ -22,6 +25,8 @@ class SincroApp : Application() {
             override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) =
                 AppRepository.invalidate()
         })
+        ModuleRegistry.register(NexoModule)
+        NexoAgent.init(this)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -34,3 +39,4 @@ class SincroApp : Application() {
         if (level >= TRIM_MEMORY_UI_HIDDEN) IconCache.trim()
     }
 }
+
