@@ -12,10 +12,10 @@ Launcher Android en Kotlin y Jetpack Compose. El proyecto mantiene un único mó
 
 ## Compilar
 
-Para generar el wrapper estándar si todavía no está disponible:
+El wrapper de Gradle está incluido:
 
 ```bash
-gradle wrapper --gradle-version 8.7
+./gradlew :app:testDebugUnitTest
 ./gradlew :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
@@ -62,6 +62,7 @@ La sección Módulos de ajustes genera automáticamente su contenido desde `Modu
 - Launcher convencional y launcher de inicio (HOME), con `singleTask` y actualización al regresar a primer plano.
 - Lectura de aplicaciones del sistema en un dispatcher de IO; iconos reales y fallback por inicial.
 - Wallpaper actual del sistema, con degradado de respaldo cuando no está disponible.
+- Reordenamiento de apps de Inicio con pulsación larga y arrastre, también entre páginas.
 - Páginas horizontales con snap, puntos indicadores y capacidad según grilla 4×5, 4×6 o 5×6.
 - Cajón de aplicaciones con búsqueda en vivo y listado alfabético.
 - Selección persistente de apps en inicio y cuatro slots de dock; el menú contextual permite fijar, quitar, añadir o quitar del dock.
@@ -74,8 +75,7 @@ La sección Módulos de ajustes genera automáticamente su contenido desde `Modu
 
 - Falta completar las pruebas instrumentadas y de interacción en dispositivos Android 13/14 y distintos fabricantes.
 - La apariencia/transparencia del dock no aplica desenfoque de fondo real; usa una superficie translúcida compatible con API 26+.
-- El orden manual por arrastrar y soltar todavía no está implementado; el orden persistido actualmente se administra mediante la lista de selección.
-- El wrapper binario debe generarse con `gradle wrapper --gradle-version 8.7` antes de compilar con `./gradlew` en un entorno nuevo.
+- El arrastre reordena las apps de Inicio; el dock todavía no se reordena arrastrando y no se crean páginas nuevas al arrastrar.
 - La compilación local de este entorno no se ha ejecutado; revisa el workflow de GitHub Actions para verificar el resultado de CI.
 
 **Estado:** prototipo en desarrollo activo. La rama `develop` es la rama de trabajo; `main` se mantiene separada.

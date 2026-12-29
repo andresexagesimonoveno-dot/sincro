@@ -11,6 +11,8 @@
     -->
     <!-- Solo se usa desde el botón explícito de ajustes de batería. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Necesario desde Android 9 para abrir el diálogo de desinstalación del sistema. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -34,6 +36,7 @@
         </activity>
         <activity
             android:name=".MainActivity"
+            android:theme="@style/Theme.Sincro.Home"
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="portrait">

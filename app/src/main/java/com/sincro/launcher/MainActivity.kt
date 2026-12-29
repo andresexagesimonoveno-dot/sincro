@@ -1,14 +1,10 @@
 package com.sincro.launcher
 
-import android.app.WallpaperManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
-import android.widget.ImageView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -17,7 +13,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -44,24 +42,20 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
-import androidx.compose.ui.viewinterop.AndroidView
 import com.sincro.launcher.data.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-data class AppEntry(
-    val label: String,
-    val packageName: String,
-    val icon: Drawable?
-)
-
 class MainActivity : ComponentActivity() {
     private lateinit var prefs: Prefs
     private var refresh by mutableIntStateOf(0)
+    private var homeRequests by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,6 +64,7 @@ class MainActivity : ComponentActivity() {
             SincroHome(
                 prefs = prefs,
                 refresh = refresh,
+                homeRequests = homeRequests,
                 openSettings = { startActivity(Intent(this, SettingsActivity::class.java)) }
             )
         }
@@ -84,7 +79,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        refresh++
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) homeRequests++
     }
 }
 
@@ -93,29 +88,16 @@ class MainActivity : ComponentActivity() {
 private fun SincroHome(
     prefs: Prefs,
     refresh: Int,
+    homeRequests: Int,
     openSettings: () -> Unit
 ) {
     val context = LocalContext.current
-    val packageManager = context.packageManager
 
     // Package queries and icon loading happen off the main thread, important on
     // devices that have a large number of installed applications.
     val apps by produceState(initialValue = emptyList<AppEntry>(), key1 = refresh) {
         value = withContext(Dispatchers.IO) {
-            val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-            packageManager.queryIntentActivities(launcherIntent, PackageManager.MATCH_ALL)
-                .mapNotNull { resolveInfo ->
-                    val packageName = resolveInfo.activityInfo?.packageName ?: return@mapNotNull null
-                    if (packageName == context.packageName) return@mapNotNull null
-                    AppEntry(
-                        label = runCatching { resolveInfo.loadLabel(packageManager).toString() }
-                            .getOrDefault(packageName),
-                        packageName = packageName,
-                        icon = runCatching { resolveInfo.loadIcon(packageManager) }.getOrNull()
-                    )
-                }
-                .distinctBy { it.packageName }
-                .sortedBy { it.label.lowercase() }
+            runCatching { AppRepository.load(context) }.getOrDefault(value)
         }
     }
 
@@ -144,11 +126,24 @@ private fun SincroHome(
         }
     }
 
+    // El botón Inicio siempre vuelve a un escritorio limpio.
+    LaunchedEffect(homeRequests) {
+        if (homeRequests > 0) {
+            drawerOpen = false
+            search = ""
+            showAppMenu = false
+            showDesktopMenu = false
+            pagerState.animateScrollToPage(0)
+        }
+    }
+
     // Keep the HOME activity alive on Back; close the drawer first, otherwise
     // return to the first home page.
     BackHandler(enabled = true) {
         if (drawerOpen) {
             drawerOpen = false
+        } else if (search.isNotEmpty()) {
+            search = ""
         } else if (pagerState.currentPage > 0) {
             coroutineScope.launch { pagerState.animateScrollToPage(0) }
         }
@@ -161,24 +156,24 @@ private fun SincroHome(
     }
     val foreground = if (dark) Color.White else Color(0xFF192238)
     val pageBackground = if (dark) Color(0xFF101522) else Color(0xFFF0F3FA)
-    val wallpaper = remember(context, refresh) {
-        runCatching { WallpaperManager.getInstance(context).drawable }.getOrNull()
-    }
-
     SideEffect { configureSystemBars(context, dark) }
 
     MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                // El wallpaper del sistema se ve a través de la ventana; solo se añade un velo.
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            pageBackground,
-                            if (dark) Color(0xFF202A40) else Color(0xFFDCE5F5)
+                            pageBackground.copy(alpha = 0.30f),
+                            pageBackground.copy(alpha = 0.50f)
                         )
                     )
                 )
+                .pointerInput(Unit) {
+                    detectTapGestures(onLongPress = { showDesktopMenu = true })
+                }
                 .pointerInput(drawerOpen) {
                     if (!drawerOpen) {
                         var dragDistance = 0f
@@ -195,36 +190,6 @@ private fun SincroHome(
                     }
                 }
         ) {
-            if (wallpaper != null) {
-                AndroidView(
-                    factory = { viewContext ->
-                        ImageView(viewContext).apply {
-                            scaleType = ImageView.ScaleType.CENTER_CROP
-                            setImageDrawable(wallpaper)
-                            alpha = 0.62f
-                        }
-                    },
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                (if (dark) Color(0xFF09101F) else Color(0xFFCFD9EB)).copy(alpha = if (wallpaper == null) 0.98f else 0.48f),
-                                (if (dark) Color(0xFF101522) else Color(0xFFE8EDF6)).copy(alpha = if (wallpaper == null) 0.97f else 0.62f)
-                            )
-                        )
-                    )
-                    .combinedClickable(
-                        onClick = { },
-                        onLongClick = { showDesktopMenu = true }
-                    )
-            )
-
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -282,22 +247,21 @@ private fun SincroHome(
                         onLong = { selectedApp = it; showAppMenu = true }
                     )
                 } else {
-                    HorizontalPager(
-                        state = pagerState,
-                        modifier = Modifier.weight(1f),
-                        key = { it }
-                    ) { page ->
-                        val pageApps = homeApps.drop(page * pageCapacity).take(pageCapacity)
-                        AppGrid(
-                            apps = pageApps,
-                            prefs = prefs,
-                            showLabels = !prefs.hideLabels,
-                            labelColor = foreground,
-                            modifier = Modifier.fillMaxSize(),
-                            onTap = { launchApp(context, it) },
-                            onLong = { selectedApp = it; showAppMenu = true }
-                        )
-                    }
+                    HomePager(
+                        apps = homeApps,
+                        grid = prefs.grid,
+                        iconSize = prefs.iconSize.dp.dp,
+                        showLabels = !prefs.hideLabels,
+                        labelColor = foreground,
+                        pagerState = pagerState,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        onTap = { launchApp(context, it) },
+                        onMenu = { selectedApp = it; showAppMenu = true },
+                        onEmptyLongPress = { showDesktopMenu = true },
+                        onMove = { packageName, index ->
+                            prefs.updateHomePackages(prefs.homePackages.moved(packageName, index))
+                        }
+                    )
 
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 12.dp),
@@ -343,13 +307,13 @@ private fun SincroHome(
                                         .size(prefs.iconSize.dp.dp)
                                         .clip(RoundedCornerShape(22.dp))
                                         .background(Color.White.copy(alpha = 0.13f))
-                                        .clickable {
+                                        .clickable(onClickLabel = "Añadir aplicación al dock") {
                                             drawerOpen = true
                                             drawerSearch = ""
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text("+", color = foreground.copy(alpha = 0.8f), fontSize = 26.sp)
+                                    Text("+", modifier = Modifier.semantics { contentDescription = "Espacio libre del dock" }, color = foreground.copy(alpha = 0.8f), fontSize = 26.sp)
                                 }
                             }
                         }
@@ -368,6 +332,7 @@ private fun SincroHome(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(pageBackground)
+                        .pointerInput(Unit) { detectTapGestures { } }
                         .statusBarsPadding()
                         .navigationBarsPadding()
                         .padding(horizontal = 18.dp)
@@ -578,7 +543,7 @@ private fun AppShortcut(
 }
 
 @Composable
-private fun AppIconVisual(app: AppEntry, size: Dp) {
+internal fun AppIconVisual(app: AppEntry, size: Dp) {
     val shape = RoundedCornerShape(22.dp)
     Box(
         modifier = Modifier
@@ -593,16 +558,9 @@ private fun AppIconVisual(app: AppEntry, size: Dp) {
         contentAlignment = Alignment.Center
     ) {
         if (app.icon != null) {
-            AndroidView(
-                factory = { viewContext ->
-                    ImageView(viewContext).apply {
-                        scaleType = ImageView.ScaleType.FIT_CENTER
-                        setImageDrawable(app.icon?.constantState?.newDrawable()?.mutate() ?: app.icon)
-                    }
-                },
-                update = { imageView ->
-                    imageView.setImageDrawable(app.icon?.constantState?.newDrawable()?.mutate() ?: app.icon)
-                },
+            Image(
+                bitmap = app.icon,
+                contentDescription = app.label,
                 modifier = Modifier.fillMaxSize().padding(2.dp).clip(shape)
             )
         } else {

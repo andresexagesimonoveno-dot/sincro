@@ -239,14 +239,16 @@ Esta sección evita confundir código existente con funcionalidades completament
 - Estado del launcher predeterminado, batería, módulos, diagnóstico y acerca de.
 - Registro extensible de módulos.
 - Barras del sistema adaptadas al tema.
+- Reordenamiento de Inicio por arrastrar y soltar (pendiente de validar en dispositivo).
+- Wrapper de Gradle incluido y pruebas unitarias del reordenamiento.
 - Workflow de CI para producir APK Debug.
 
 ### Pendientes que deben abordarse sin afirmar que ya están resueltos
 
-- Implementar reordenamiento manual de iconos mediante arrastrar y soltar.
+- Reordenar el dock mediante arrastre y crear páginas nuevas al arrastrar.
 - Evaluar e implementar desenfoque real del dock si es compatible con API 26+ y no perjudica el rendimiento; hasta entonces mantener la superficie translúcida y describirla como tal.
-- Generar e incluir el wrapper completo de Gradle, incluido `gradle-wrapper.jar`, y validar `./gradlew` desde un clon limpio.
-- Añadir pruebas unitarias/instrumentadas y pruebas de interacción.
+- Validar `./gradlew` desde un clon limpio.
+- Añadir pruebas instrumentadas y de interacción.
 - Probar en dispositivos o emuladores Android 8, Android 13 y Android 14, así como distintas densidades y tamaños de pantalla.
 - Validar comportamiento en instalaciones con alrededor de 300 aplicaciones.
 - Revisar accesibilidad, navegación por gestos, ciclos de vida y restauración de estado.

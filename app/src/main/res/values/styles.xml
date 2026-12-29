@@ -8,4 +8,10 @@
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:colorAccent">#8FA8FF</item>
     </style>
+    <!-- Inicio: Android dibuja el wallpaper detrás de la ventana, sin pedir permisos. -->
+    <style name="Theme.Sincro.Home" parent="Theme.Sincro">
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+    </style>
 </resources>
