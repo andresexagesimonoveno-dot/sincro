@@ -25,7 +25,7 @@
             android:exported="true"
             android:screenOrientation="portrait">
             <intent-filter>
-                <action android:name="com.sincro.launcher.action.OPEN_SETTINGS" />
+                <action android:name="${settingsAction}" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
