@@ -45,7 +45,7 @@ En `app/build.gradle.kts` cambia únicamente estas dos variables:
 - `sincroLabel`: nombre mostrado en el sistema.
 - `sincroApplicationId`: ID de paquete.
 
-Namespace, applicationId y los campos BuildConfig se derivan de esos valores. Si cambias el applicationId también tendrás que actualizar la acción pública de ajustes del manifest.
+Namespace, applicationId, BuildConfig y la acción pública de Ajustes se derivan de esos valores. No necesitas editar el manifest para cambiar el ID.
 
 ## Módulos
 
