@@ -22,7 +22,7 @@ enum class LauncherTheme { LIGHT, DARK, SYSTEM }
 class Prefs(context: Context) {
     private val store = context.applicationContext.getSharedPreferences("sincro_prefs", Context.MODE_PRIVATE)
 
-    var grid by mutableStateOf(enumOr(GridSize.values(), store.getString("grid", null), GridSize.FOUR_SIX))
+    var grid by mutableStateOf(enumOr(GridSize.values(), store.getString("grid", null), GridSize.FIVE_SIX))
         private set
     var hideLabels by mutableStateOf(store.getBoolean("hide_labels", true))
         private set
@@ -42,7 +42,7 @@ class Prefs(context: Context) {
      * Reloads shared preferences after another Activity changed launcher settings.
      */
     fun reload() {
-        grid = enumOr(GridSize.values(), store.getString("grid", null), GridSize.FOUR_SIX)
+        grid = enumOr(GridSize.values(), store.getString("grid", null), GridSize.FIVE_SIX)
         hideLabels = store.getBoolean("hide_labels", true)
         dockBlur = store.getBoolean("dock_blur", true)
         iconSize = enumOr(IconSize.values(), store.getString("icon_size", null), IconSize.MEDIUM)
