@@ -390,7 +390,10 @@ private fun SincroHome(
                         showLabels = true,
                         labelColor = foreground,
                         modifier = Modifier.weight(1f),
-                        onTap = { launchApp(context, it) },
+                        onTap = {
+                            drawerOpen = false
+                            launchApp(context, it)
+                        },
                         onLong = { selectedApp = it; showAppMenu = true }
                     )
                 }
@@ -508,11 +511,13 @@ private fun AppGrid(
             prefs.iconSize.dp,
             (cellHeight - labelSpace).coerceAtLeast(36.dp)
         )
+        val minimumGridHeight = 64.dp * rowCount + rowGap * (rowCount - 1) + verticalInsets
+        val gridNeedsScroll = maxHeight < minimumGridHeight
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(prefs.grid.columns),
             modifier = Modifier.fillMaxSize(),
-            userScrollEnabled = apps.size > prefs.grid.columns * prefs.grid.rows,
+            userScrollEnabled = gridNeedsScroll || apps.size > prefs.grid.columns * prefs.grid.rows,
             contentPadding = PaddingValues(top = 7.dp, bottom = 7.dp),
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalArrangement = Arrangement.spacedBy(rowGap)
