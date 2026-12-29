@@ -9,7 +9,7 @@ val sincroLabel = "Sincro"
 val sincroApplicationId = "com.sincro.launcher"
 
 android {
-    namespace = sincroApplicationId
+    namespace = "com.sincro.launcher"
     compileSdk = 34
 
     defaultConfig {
