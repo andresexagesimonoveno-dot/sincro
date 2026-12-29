@@ -77,6 +77,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (::prefs.isInitialized) prefs.reload()
         refresh++
     }
 
