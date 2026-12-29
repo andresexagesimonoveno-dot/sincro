@@ -53,3 +53,13 @@ jobs:
           name: sincro-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Build release APK
+        run: gradle --no-daemon :app:assembleRelease --stacktrace
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: sincro-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error

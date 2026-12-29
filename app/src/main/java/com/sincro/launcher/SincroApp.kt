@@ -1,9 +1,36 @@
 package com.sincro.launcher
 
 import android.app.Application
+import android.content.pm.LauncherApps
+import android.content.res.Configuration
+import android.os.UserHandle
 
 /**
  * Punto de inicialización común a todas las pantallas. Registrar aquí los módulos:
  * ModuleRegistry.register(MiModulo())
  */
-class SincroApp : Application()
+class SincroApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        // La lista de apps se recarga solo cuando algo cambia, no en cada regreso.
+        getSystemService(LauncherApps::class.java).registerCallback(object : LauncherApps.Callback() {
+            override fun onPackageAdded(packageName: String, user: UserHandle) = AppRepository.invalidate()
+            override fun onPackageRemoved(packageName: String, user: UserHandle) = AppRepository.invalidate()
+            override fun onPackageChanged(packageName: String, user: UserHandle) = AppRepository.invalidate()
+            override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) =
+                AppRepository.invalidate()
+            override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) =
+                AppRepository.invalidate()
+        })
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AppRepository.invalidate()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_UI_HIDDEN) IconCache.trim()
+    }
+}

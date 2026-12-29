@@ -24,6 +24,17 @@ android {
         buildConfigField("String", "APP_ID", "\"$sincroApplicationId\"")
     }
 
+    buildTypes {
+        release {
+            // R8 quita código sin usar: APK más pequeño y arranque más rápido.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // Firma de desarrollo: válida para uso personal, no para publicar.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true

@@ -80,7 +80,7 @@ class Prefs(context: Context) {
      * Seeds the first home page and dock once, then removes stale package names
      * after apps are uninstalled. Existing user order is kept.
      */
-    fun initializeLayoutIfNeeded(availablePackages: List<String>) {
+    fun initializeLayoutIfNeeded(availablePackages: List<String>, isInstalled: (String) -> Boolean) {
         if (availablePackages.isEmpty()) return
 
         if (!store.contains("home_packages")) {
@@ -90,9 +90,8 @@ class Prefs(context: Context) {
             updateDockPackages(availablePackages.take(4))
         }
 
-        val available = availablePackages.toSet()
-        val validHome = homePackages.filter { it in available }
-        val validDock = dockPackages.filter { it in available }
+        val validHome = homePackages.filter(isInstalled)
+        val validDock = dockPackages.filter(isInstalled)
         if (validHome != homePackages) updateHomePackages(validHome)
         if (validDock != dockPackages) updateDockPackages(validDock)
     }

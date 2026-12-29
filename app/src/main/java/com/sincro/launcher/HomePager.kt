@@ -1,6 +1,9 @@
 package com.sincro.launcher
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
@@ -14,6 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -134,11 +140,15 @@ fun HomePager(
                                     val labelSpace = if (showLabels) 20.dp else 4.dp
                                     val fitted = minOf(iconSize, maxWidth - 6.dp, maxHeight - labelSpace)
                                         .coerceAtLeast(32.dp)
+                                    val source = remember { MutableInteractionSource() }
+                                    val pressed by source.collectIsPressedAsState()
+                                    val scale by animateFloatAsState(if (pressed) 0.90f else 1f, label = "pulsar")
                                     Column(
                                         modifier = Modifier
+                                            .graphicsLayer { scaleX = scale; scaleY = scale }
                                             .fillMaxWidth()
                                             .alpha(if (dragged?.packageName == app.packageName) 0.25f else 1f)
-                                            .clickable { onTap(app) }
+                                            .clickable(interactionSource = source, indication = null) { onTap(app) }
                                             .padding(top = 3.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
@@ -147,7 +157,10 @@ fun HomePager(
                                             Text(
                                                 text = app.label,
                                                 color = labelColor,
-                                                fontSize = 10.sp,
+                                                fontSize = 11.sp,
+                                                style = TextStyle(
+                                                    shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 1f), 4f)
+                                                ),
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
