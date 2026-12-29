@@ -1,5 +1,5 @@
-﻿<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Reservados para mÃ³dulos futuros: hoy ningÃºn cÃ³digo los usa. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Reservados para módulos futuros: hoy ningún código los usa. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -8,9 +8,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Solo se usa desde el botÃ³n explÃ­cito de ajustes de baterÃ­a. -->
+    <!-- Solo se usa desde el botón explícito de ajustes de batería. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <!-- Necesario desde Android 9 para abrir el diÃ¡logo de desinstalaciÃ³n del sistema. -->
+    <!-- Necesario desde Android 9 para abrir el diálogo de desinstalación del sistema. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <queries>
         <intent>
@@ -86,4 +86,3 @@
             android:screenOrientation="portrait" />
     </application>
 </manifest>
-

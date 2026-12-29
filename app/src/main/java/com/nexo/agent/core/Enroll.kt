@@ -1,4 +1,4 @@
-﻿package com.nexo.agent.core
+package com.nexo.agent.core
 
 import android.content.Context
 import android.os.Build

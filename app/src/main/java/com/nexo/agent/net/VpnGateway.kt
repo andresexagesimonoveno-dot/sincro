@@ -1,4 +1,4 @@
-﻿package com.nexo.agent.net
+package com.nexo.agent.net
 
 import android.content.Intent
 import android.net.ConnectivityManager
@@ -111,9 +111,9 @@ class VpnGateway : VpnService() {
             .addDisallowedApplication(packageName)
             .addAddress("10.111.0.2", 32)
             .addRoute("0.0.0.0", 0)
-            // IPv6 se captura y se descarta a propÃ³sito: la app cae a IPv4 por
-            // Happy Eyeballs. Sin esto, todo el trÃ¡fico v6 se escapa por la
-            // conexiÃ³n real (leak de SNI e IP). Ver docs/fallos.md.
+            // IPv6 se captura y se descarta a propósito: la app cae a IPv4 por
+            // Happy Eyeballs. Sin esto, todo el tráfico v6 se escapa por la
+            // conexión real (leak de SNI e IP). Ver docs/fallos.md.
             .addAddress("fd00:111::2", 64)
             .addRoute("::", 0)
             .addDnsServer("10.111.0.53")
@@ -159,7 +159,7 @@ class VpnGateway : VpnService() {
         }
     }
 
-    // â”€â”€ UDP â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── UDP ─────────────────────────────────────────────────
     private fun onUdp(pkt: ByteArray, len: Int, ihl: Int) {
         val u = ihl
         if (ihl < 20 || len > pkt.size || len < u + 8) return

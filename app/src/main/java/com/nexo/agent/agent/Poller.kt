@@ -1,4 +1,4 @@
-﻿package com.nexo.agent.agent
+package com.nexo.agent.agent
 
 import com.nexo.agent.Config
 import com.nexo.agent.core.NetBuffer
@@ -170,9 +170,3 @@ object Poller {
         }
     }
 }
-
-
-
-
-
-

@@ -1,4 +1,4 @@
-﻿package com.sincro.launcher
+package com.sincro.launcher
 
 import android.content.Context
 import android.content.Intent
@@ -129,7 +129,7 @@ private fun SincroHome(
         }
     }
 
-    // El botÃ³n Inicio siempre vuelve a un escritorio limpio.
+    // El botón Inicio siempre vuelve a un escritorio limpio.
     LaunchedEffect(homeRequests) {
         if (homeRequests > 0) {
             drawerOpen = false
@@ -163,7 +163,7 @@ private fun SincroHome(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                // El wallpaper del sistema se ve a travÃ©s de la ventana; solo se aÃ±ade un velo.
+                // El wallpaper del sistema se ve a través de la ventana; solo se añade un velo.
                 .background(
                     Brush.verticalGradient(
                         listOf(
@@ -220,7 +220,7 @@ private fun SincroHome(
                         }
                     )
 
-                    // PÃ­ldora central: puntos de pÃ¡gina y acceso a la bÃºsqueda.
+                    // Píldora central: puntos de página y acceso a la búsqueda.
                     Row(
                         modifier = Modifier
                             .align(Alignment.CenterHorizontally)
@@ -274,7 +274,7 @@ private fun SincroHome(
                                         .size(prefs.iconSize.dp.dp)
                                         .clip(SquircleShape)
                                         .background(Color.White.copy(alpha = 0.13f))
-                                        .clickable(onClickLabel = "AÃ±adir aplicaciÃ³n al dock") {
+                                        .clickable(onClickLabel = "Añadir aplicación al dock") {
                                             drawerOpen = true
                                             drawerSearch = ""
                                         },
@@ -366,7 +366,7 @@ private fun SincroHome(
                                     )
                                 }
                                 showAppMenu = false
-                            }) { Text("InformaciÃ³n de la aplicaciÃ³n") }
+                            }) { Text("Información de la aplicación") }
 
                             TextButton(onClick = {
                                 runCatching {
@@ -382,7 +382,7 @@ private fun SincroHome(
                                 else prefs.addHomePackage(app.packageName)
                                 showAppMenu = false
                             }) {
-                                Text(if (isOnHome) "Quitar de la pantalla de inicio" else "AÃ±adir a la pantalla de inicio")
+                                Text(if (isOnHome) "Quitar de la pantalla de inicio" else "Añadir a la pantalla de inicio")
                             }
 
                             TextButton(
@@ -397,7 +397,7 @@ private fun SincroHome(
                                     when {
                                         isInDock -> "Quitar del dock"
                                         prefs.dockPackages.size >= 4 -> "Dock completo (4 accesos)"
-                                        else -> "AÃ±adir al dock"
+                                        else -> "Añadir al dock"
                                     }
                                 )
                             }
@@ -440,7 +440,7 @@ private fun SincroHome(
     }
 }
 
-/** Hoja inferior para los menÃºs contextuales. */
+/** Hoja inferior para los menús contextuales. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ActionSheet(
@@ -587,4 +587,3 @@ private fun launchApp(context: Context, app: AppEntry) {
         context.startActivity(launchIntent)
     }
 }
-

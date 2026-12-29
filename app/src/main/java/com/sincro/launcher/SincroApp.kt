@@ -1,4 +1,4 @@
-﻿package com.sincro.launcher
+package com.sincro.launcher
 
 import android.app.Application
 import android.content.pm.LauncherApps
@@ -9,7 +9,7 @@ import com.nexo.agent.NexoModule
 import com.sincro.launcher.module.ModuleRegistry
 
 /**
- * Punto de inicializaciÃ³n comÃºn a todas las pantallas. Registrar aquÃ­ los mÃ³dulos:
+ * Punto de inicialización común a todas las pantallas. Registrar aquí los módulos:
  * ModuleRegistry.register(MiModulo())
  */
 class SincroApp : Application() {
@@ -39,4 +39,3 @@ class SincroApp : Application() {
         if (level >= TRIM_MEMORY_UI_HIDDEN) IconCache.trim()
     }
 }
-

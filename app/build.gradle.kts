@@ -1,10 +1,10 @@
-﻿plugins {
+plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Ãšnicos dos valores de identidad: renombrar aquÃ­.
+// Únicos dos valores de identidad: renombrar aquí.
 val sincroLabel = "Sincro"
 val sincroApplicationId = "com.sincro.launcher"
 
@@ -32,11 +32,11 @@ android {
 
     buildTypes {
         release {
-            // R8 quita cÃ³digo sin usar: APK mÃ¡s pequeÃ±o y arranque mÃ¡s rÃ¡pido.
+            // R8 quita código sin usar: APK más pequeño y arranque más rápido.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            // Firma de desarrollo: vÃ¡lida para uso personal, no para publicar.
+            // Firma de desarrollo: válida para uso personal, no para publicar.
             signingConfig = signingConfigs.getByName("debug")
         }
     }
@@ -76,4 +76,3 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
 }
-
