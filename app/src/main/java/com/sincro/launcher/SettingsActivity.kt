@@ -167,8 +167,9 @@ private fun SettingsScreen(
             }
 
             Section("Launcher predeterminado") {
+                val defaultHome = remember(resumeTick) { isDefaultHome(context) }
                 Text(
-                    if (isDefaultHome(context)) {
+                    if (defaultHome) {
                         "Sincro está configurado como aplicación de inicio."
                     } else {
                         "Sincro todavía no es la aplicación de inicio predeterminada."
