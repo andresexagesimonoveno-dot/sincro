@@ -38,27 +38,27 @@ class Prefs(context: Context) {
     var dockPackages by mutableStateOf(readPackages("dock_packages"))
         private set
 
-    fun setGrid(value: GridSize) {
+    fun updateGrid(value: GridSize) {
         grid = value
         store.edit().putString("grid", value.name).apply()
     }
 
-    fun setHideLabels(value: Boolean) {
+    fun updateHideLabels(value: Boolean) {
         hideLabels = value
         store.edit().putBoolean("hide_labels", value).apply()
     }
 
-    fun setDockBlur(value: Boolean) {
+    fun updateDockBlur(value: Boolean) {
         dockBlur = value
         store.edit().putBoolean("dock_blur", value).apply()
     }
 
-    fun setIconSize(value: IconSize) {
+    fun updateIconSize(value: IconSize) {
         iconSize = value
         store.edit().putString("icon_size", value.name).apply()
     }
 
-    fun setTheme(value: LauncherTheme) {
+    fun updateTheme(value: LauncherTheme) {
         theme = value
         store.edit().putString("theme", value.name).apply()
     }
@@ -71,33 +71,33 @@ class Prefs(context: Context) {
         if (availablePackages.isEmpty()) return
 
         if (!store.contains("home_packages")) {
-            setHomePackages(availablePackages.take(grid.columns * grid.rows))
+            updateHomePackages(availablePackages.take(grid.columns * grid.rows))
         }
         if (!store.contains("dock_packages")) {
-            setDockPackages(availablePackages.take(4))
+            updateDockPackages(availablePackages.take(4))
         }
 
         val available = availablePackages.toSet()
         val validHome = homePackages.filter { it in available }
         val validDock = dockPackages.filter { it in available }
-        if (validHome != homePackages) setHomePackages(validHome)
-        if (validDock != dockPackages) setDockPackages(validDock)
+        if (validHome != homePackages) updateHomePackages(validHome)
+        if (validDock != dockPackages) updateDockPackages(validDock)
     }
 
-    fun setHomePackages(packages: List<String>) {
+    fun updateHomePackages(packages: List<String>) {
         homePackages = packages.distinct()
         store.edit().putString("home_packages", homePackages.joinToString("\n")).apply()
     }
 
     fun addHomePackage(packageName: String) {
-        if (packageName !in homePackages) setHomePackages(homePackages + packageName)
+        if (packageName !in homePackages) updateHomePackages(homePackages + packageName)
     }
 
     fun removeHomePackage(packageName: String) {
-        setHomePackages(homePackages.filterNot { it == packageName })
+        updateHomePackages(homePackages.filterNot { it == packageName })
     }
 
-    fun setDockPackages(packages: List<String>) {
+    fun updateDockPackages(packages: List<String>) {
         dockPackages = packages.distinct().take(4)
         store.edit().putString("dock_packages", dockPackages.joinToString("\n")).apply()
     }
@@ -105,12 +105,12 @@ class Prefs(context: Context) {
     fun addDockPackage(packageName: String): Boolean {
         if (packageName in dockPackages) return true
         if (dockPackages.size >= 4) return false
-        setDockPackages(dockPackages + packageName)
+        updateDockPackages(dockPackages + packageName)
         return true
     }
 
     fun removeDockPackage(packageName: String) {
-        setDockPackages(dockPackages.filterNot { it == packageName })
+        updateDockPackages(dockPackages.filterNot { it == packageName })
     }
 
     private fun readPackages(key: String): List<String> =
