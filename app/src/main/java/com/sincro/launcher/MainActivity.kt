@@ -161,6 +161,8 @@ private fun SincroHome(
         runCatching { WallpaperManager.getInstance(context).drawable }.getOrNull()
     }
 
+    SideEffect { configureSystemBars(context, dark) }
+
     MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
         Box(
             modifier = Modifier
