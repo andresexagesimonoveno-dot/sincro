@@ -77,6 +77,8 @@ private fun SettingsScreen(
         }.getOrDefault(false)
     }
 
+    SideEffect { configureSystemBars(context, dark) }
+
     val appCount by produceState(initialValue = 0, key1 = resumeTick) {
         value = withContext(Dispatchers.IO) {
             val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -103,6 +105,8 @@ private fun SettingsScreen(
                         )
                     )
                 )
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 12.dp)
         ) {
