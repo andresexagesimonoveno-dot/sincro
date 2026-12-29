@@ -42,6 +42,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
@@ -305,13 +307,13 @@ private fun SincroHome(
                                         .size(prefs.iconSize.dp.dp)
                                         .clip(RoundedCornerShape(22.dp))
                                         .background(Color.White.copy(alpha = 0.13f))
-                                        .clickable {
+                                        .clickable(onClickLabel = "Añadir aplicación al dock") {
                                             drawerOpen = true
                                             drawerSearch = ""
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text("+", color = foreground.copy(alpha = 0.8f), fontSize = 26.sp)
+                                    Text("+", modifier = Modifier.semantics { contentDescription = "Espacio libre del dock" }, color = foreground.copy(alpha = 0.8f), fontSize = 26.sp)
                                 }
                             }
                         }
