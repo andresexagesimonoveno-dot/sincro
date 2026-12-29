@@ -494,36 +494,50 @@ private fun AppGrid(
     onTap: (AppEntry) -> Unit,
     onLong: (AppEntry) -> Unit
 ) {
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(prefs.grid.columns),
-        modifier = modifier,
-        userScrollEnabled = apps.size > prefs.grid.columns * prefs.grid.rows,
-        contentPadding = PaddingValues(top = 7.dp, bottom = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-        verticalArrangement = Arrangement.spacedBy(13.dp)
-    ) {
-        items(apps, key = { it.packageName }) { app ->
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(if (showLabels) 91.dp else 76.dp)
-                    .combinedClickable(
-                        onClick = { onTap(app) },
-                        onLongClick = { onLong(app) }
-                    ),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Top
-            ) {
-                AppIconVisual(app = app, size = prefs.iconSize.dp)
-                if (showLabels) {
-                    Spacer(Modifier.height(5.dp))
-                    Text(
-                        text = app.label,
-                        color = labelColor,
-                        fontSize = 10.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+    BoxWithConstraints(modifier = modifier) {
+        val rowCount = prefs.grid.rows
+        val rowGap = 11.dp
+        val verticalInsets = 14.dp
+        val cellHeight = (
+            (maxHeight - verticalInsets - rowGap * (rowCount - 1)) / rowCount
+        ).coerceAtLeast(64.dp)
+        val labelSpace = if (showLabels) 18.dp else 0.dp
+        val adaptiveIconSize = minOf(
+            prefs.iconSize.dp,
+            (cellHeight - labelSpace).coerceAtLeast(36.dp)
+        )
+
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(prefs.grid.columns),
+            modifier = Modifier.fillMaxSize(),
+            userScrollEnabled = apps.size > prefs.grid.columns * prefs.grid.rows,
+            contentPadding = PaddingValues(top = 7.dp, bottom = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalArrangement = Arrangement.spacedBy(rowGap)
+        ) {
+            items(apps, key = { it.packageName }) { app ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(cellHeight)
+                        .combinedClickable(
+                            onClick = { onTap(app) },
+                            onLongClick = { onLong(app) }
+                        ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Top
+                ) {
+                    AppIconVisual(app = app, size = adaptiveIconSize)
+                    if (showLabels) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = app.label,
+                            color = labelColor,
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
