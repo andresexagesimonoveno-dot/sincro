@@ -19,6 +19,7 @@ android {
         versionCode = 2
         versionName = "1.1"
         manifestPlaceholders["appLabel"] = sincroLabel
+        manifestPlaceholders["settingsAction"] = "$sincroApplicationId.action.OPEN_SETTINGS"
         buildConfigField("String", "APP_LABEL", "\"$sincroLabel\"")
         buildConfigField("String", "APP_ID", "\"$sincroApplicationId\"")
     }
