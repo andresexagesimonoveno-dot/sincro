@@ -45,7 +45,7 @@ En `app/build.gradle.kts` cambia únicamente estas dos variables:
 - `sincroLabel`: nombre mostrado en el sistema.
 - `sincroApplicationId`: ID de paquete.
 
-Namespace, applicationId, BuildConfig y la acción pública de Ajustes se derivan de esos valores. No necesitas editar el manifest para cambiar el ID.
+El namespace Kotlin permanece fijo en `com.sincro.launcher`; el `applicationId`, el nombre visible, BuildConfig y la acción pública de Ajustes se derivan de las dos variables. No necesitas editar el manifest ni mover los paquetes fuente para cambiar el ID.
 
 ## Módulos
 
