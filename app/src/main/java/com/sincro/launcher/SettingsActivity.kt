@@ -170,9 +170,9 @@ private fun SettingsScreen(
                 val defaultHome = remember(resumeTick) { isDefaultHome(context) }
                 Text(
                     if (defaultHome) {
-                        "Sincro está configurado como aplicación de inicio."
+                        "${BuildConfig.APP_LABEL} está configurado como aplicación de inicio."
                     } else {
-                        "Sincro todavía no es la aplicación de inicio predeterminada."
+                        "${BuildConfig.APP_LABEL} todavía no es la aplicación de inicio predeterminada."
                     }
                 )
                 Button(
@@ -193,7 +193,7 @@ private fun SettingsScreen(
 
             Section("Batería") {
                 Text(
-                    "Sincro no necesita ejecutarse en segundo plano para sus funciones actuales. " +
+                    "${BuildConfig.APP_LABEL} no necesita ejecutarse en segundo plano para sus funciones actuales. " +
                         "La exención es opcional y no se solicita al iniciar la aplicación."
                 )
                 Text(
@@ -223,7 +223,7 @@ private fun SettingsScreen(
             Section("Módulos") {
                 val modules = ModuleRegistry.list()
                 if (modules.isEmpty()) {
-                    Text("No hay módulos registrados.")
+                    Text("No hay módulos instalados")
                 } else {
                     modules.forEach { module ->
                         Column(

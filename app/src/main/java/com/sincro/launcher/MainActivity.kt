@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -305,7 +306,7 @@ private fun SincroHome(
                                 Box(
                                     modifier = Modifier
                                         .size(prefs.iconSize.dp.dp)
-                                        .clip(RoundedCornerShape(22.dp))
+                                        .clip(SquircleShape)
                                         .background(Color.White.copy(alpha = 0.13f))
                                         .clickable(onClickLabel = "Añadir aplicación al dock") {
                                             drawerOpen = true
@@ -544,12 +545,21 @@ private fun AppShortcut(
 
 @Composable
 internal fun AppIconVisual(app: AppEntry, size: Dp) {
-    val shape = RoundedCornerShape(22.dp)
+    val context = LocalContext.current.applicationContext
+    // null = cargando; Pair(null) = la app no tiene icono utilizable.
+    val loaded by key(app.iconKey) {
+        produceState<Pair<ImageBitmap?, Boolean>?>(initialValue = IconCache.peek(app)?.let { Pair<ImageBitmap?, Boolean>(it, true) }) {
+            if (value == null) {
+                value = withContext(Dispatchers.IO) { Pair(IconCache.load(context, app), true) }
+            }
+        }
+    }
+    val icon = loaded?.first
     Box(
         modifier = Modifier
             .size(size)
-            .shadow(7.dp, shape)
-            .clip(shape)
+            .shadow(7.dp, SquircleShape)
+            .clip(SquircleShape)
             .background(
                 Brush.linearGradient(
                     listOf(Color(0xFF7186B8), Color(0xFF293B63))
@@ -557,13 +567,13 @@ internal fun AppIconVisual(app: AppEntry, size: Dp) {
             ),
         contentAlignment = Alignment.Center
     ) {
-        if (app.icon != null) {
+        if (icon != null) {
             Image(
-                bitmap = app.icon,
+                bitmap = icon,
                 contentDescription = app.label,
-                modifier = Modifier.fillMaxSize().padding(2.dp).clip(shape)
+                modifier = Modifier.fillMaxSize()
             )
-        } else {
+        } else if (loaded != null) {
             Text(
                 text = app.label.take(1).uppercase(),
                 color = Color.White,

@@ -75,7 +75,7 @@ La pantalla de ajustes debe estar disponible desde un icono visible del launcher
 Debe incluir:
 
 **Personalización**
-- Tamaños de grilla: 4 × 5, 4 × 6 y 5 × 6.
+- Tamaños de grilla: 4 × 5, 4 × 6 y 5 × 6 (por defecto 5 × 6).
 - Mostrar u ocultar etiquetas.
 - Tamaño de iconos: chico, medio y grande.
 - Apariencia del dock: superficie/fondo translúcido configurable.
@@ -190,8 +190,7 @@ El registro debe permitir listar módulos de forma estable, ordenar por `order` 
 - Mantener `MainActivity` con filtros para launcher convencional y rol HOME, exportada y con `singleTask`.
 - Mantener `SettingsActivity` exportada y disponible mediante la acción pública de ajustes.
 - No declarar `FLAG_SECURE`; el usuario no pidió bloquear capturas de pantalla.
-- No añadir permisos de Internet, red, wake lock, servicios foreground, notificaciones o arranque automático mientras no exista una función implementada que los necesite.
-- Los permisos reservados para módulos futuros pueden documentarse como comentarios, pero no deben activarse por anticipado.
+- Declarar para módulos futuros: `INTERNET`, `ACCESS_NETWORK_STATE`, `WAKE_LOCK`, `FOREGROUND_SERVICE`, `POST_NOTIFICATIONS` y `RECEIVE_BOOT_COMPLETED`. Ningún código actual debe usar red ni pedir permisos al arrancar.
 - La exención de optimización de batería debe ser opt-in y activarse solo desde el botón de ajustes.
 - No añadir cuentas, Firebase, analítica, telemetría, publicidad o dependencias de red sin un requerimiento explícito del usuario.
 
