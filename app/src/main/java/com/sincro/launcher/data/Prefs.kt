@@ -38,6 +38,19 @@ class Prefs(context: Context) {
     var dockPackages by mutableStateOf(readPackages("dock_packages"))
         private set
 
+    /**
+     * Reloads shared preferences after another Activity changed launcher settings.
+     */
+    fun reload() {
+        grid = enumOr(GridSize.values(), store.getString("grid", null), GridSize.FOUR_SIX)
+        hideLabels = store.getBoolean("hide_labels", true)
+        dockBlur = store.getBoolean("dock_blur", true)
+        iconSize = enumOr(IconSize.values(), store.getString("icon_size", null), IconSize.MEDIUM)
+        theme = enumOr(LauncherTheme.values(), store.getString("theme", null), LauncherTheme.SYSTEM)
+        homePackages = readPackages("home_packages")
+        dockPackages = readPackages("dock_packages")
+    }
+
     fun updateGrid(value: GridSize) {
         grid = value
         store.edit().putString("grid", value.name).apply()
