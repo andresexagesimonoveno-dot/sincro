@@ -131,7 +131,7 @@ private fun SettingsScreen(
                     options = GridSize.values().map { it.label },
                     selected = prefs.grid.label
                 ) { value ->
-                    prefs.setGrid(GridSize.values().first { it.label == value })
+                    prefs.updateGrid(GridSize.values().first { it.label == value })
                 }
                 SwitchRow("Ocultar etiquetas", prefs.hideLabels, prefs::setHideLabels)
                 SwitchRow("Fondo translúcido del dock", prefs.dockBlur, prefs::setDockBlur)
@@ -140,7 +140,7 @@ private fun SettingsScreen(
                     options = IconSize.values().map { it.label },
                     selected = prefs.iconSize.label
                 ) { value ->
-                    prefs.setIconSize(IconSize.values().first { it.label == value })
+                    prefs.updateIconSize(IconSize.values().first { it.label == value })
                 }
                 ChoiceRow(
                     title = "Tema",
@@ -151,7 +151,7 @@ private fun SettingsScreen(
                         LauncherTheme.DARK -> "Oscuro"
                     }
                 ) { value ->
-                    prefs.setTheme(
+                    prefs.updateTheme(
                         when (value) {
                             "Claro" -> LauncherTheme.LIGHT
                             "Oscuro" -> LauncherTheme.DARK
