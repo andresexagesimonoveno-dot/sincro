@@ -237,7 +237,7 @@ private fun SincroHome(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Sincro",
+                        text = BuildConfig.APP_LABEL,
                         modifier = Modifier.combinedClickable(
                             onClick = { },
                             onLongClick = { showDesktopMenu = true }
