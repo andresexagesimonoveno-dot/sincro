@@ -133,8 +133,8 @@ private fun SettingsScreen(
                 ) { value ->
                     prefs.updateGrid(GridSize.values().first { it.label == value })
                 }
-                SwitchRow("Ocultar etiquetas", prefs.hideLabels, prefs::setHideLabels)
-                SwitchRow("Fondo translúcido del dock", prefs.dockBlur, prefs::setDockBlur)
+                SwitchRow("Ocultar etiquetas", prefs.hideLabels, prefs::updateHideLabels)
+                SwitchRow("Fondo translúcido del dock", prefs.dockBlur, prefs::updateDockBlur)
                 ChoiceRow(
                     title = "Tamaño de iconos",
                     options = IconSize.values().map { it.label },
