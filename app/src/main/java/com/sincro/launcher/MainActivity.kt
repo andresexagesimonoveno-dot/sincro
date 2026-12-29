@@ -264,6 +264,7 @@ private fun SincroHome(
                         apps = apps.filter { it.label.contains(search, ignoreCase = true) },
                         prefs = prefs,
                         showLabels = true,
+                        labelColor = foreground,
                         modifier = Modifier.weight(1f),
                         onTap = { launchApp(context, it) },
                         onLong = { selectedApp = it; showAppMenu = true }
@@ -279,6 +280,7 @@ private fun SincroHome(
                             apps = pageApps,
                             prefs = prefs,
                             showLabels = !prefs.hideLabels,
+                            labelColor = foreground,
                             modifier = Modifier.fillMaxSize(),
                             onTap = { launchApp(context, it) },
                             onLong = { selectedApp = it; showAppMenu = true }
@@ -486,6 +488,7 @@ private fun AppGrid(
     apps: List<AppEntry>,
     prefs: Prefs,
     showLabels: Boolean,
+    labelColor: Color,
     modifier: Modifier = Modifier,
     onTap: (AppEntry) -> Unit,
     onLong: (AppEntry) -> Unit
@@ -515,7 +518,7 @@ private fun AppGrid(
                     Spacer(Modifier.height(5.dp))
                     Text(
                         text = app.label,
-                        color = Color.White,
+                        color = labelColor,
                         fontSize = 10.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
