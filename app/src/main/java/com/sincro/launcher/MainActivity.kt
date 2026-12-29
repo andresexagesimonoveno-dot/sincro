@@ -20,6 +20,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -42,7 +43,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.isSystemInDarkTheme
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
@@ -157,7 +157,7 @@ private fun SincroHome(
     }
     val foreground = if (dark) Color.White else Color(0xFF192238)
     val pageBackground = if (dark) Color(0xFF101522) else Color(0xFFF0F3FA)
-    val wallpaper = remember(context) {
+    val wallpaper = remember(context, refresh) {
         runCatching { WallpaperManager.getInstance(context).drawable }.getOrNull()
     }
 
@@ -386,6 +386,7 @@ private fun SincroHome(
                         apps = apps.filter { it.label.contains(drawerSearch, ignoreCase = true) },
                         prefs = prefs,
                         showLabels = true,
+                        labelColor = foreground,
                         modifier = Modifier.weight(1f),
                         onTap = { launchApp(context, it) },
                         onLong = { selectedApp = it; showAppMenu = true }
@@ -565,10 +566,12 @@ private fun AppIconVisual(app: AppEntry, size: Dp) {
                 factory = { viewContext ->
                     ImageView(viewContext).apply {
                         scaleType = ImageView.ScaleType.FIT_CENTER
-                        setImageDrawable(app.icon)
+                        setImageDrawable(app.icon?.constantState?.newDrawable()?.mutate() ?: app.icon)
                     }
                 },
-                update = { imageView -> imageView.setImageDrawable(app.icon) },
+                update = { imageView ->
+                    imageView.setImageDrawable(app.icon?.constantState?.newDrawable()?.mutate() ?: app.icon)
+                },
                 modifier = Modifier.fillMaxSize().padding(2.dp).clip(shape)
             )
         } else {
