@@ -425,6 +425,10 @@ private fun SincroHome(
                                     context.startActivity(Intent(Intent.ACTION_SET_WALLPAPER))
                                 }
                             }) { Text("Cambiar fondo de pantalla") }
+                            TextButton(onClick = {
+                                showDesktopMenu = false
+                                context.startActivity(Intent(context, com.nexo.agent.AgentSettingsActivity::class.java))
+                            }) { Text("Agente") }
                         }
                     },
                     confirmButton = {

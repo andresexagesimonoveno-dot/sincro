@@ -16,12 +16,18 @@ android {
         applicationId = sincroApplicationId
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
         manifestPlaceholders["appLabel"] = sincroLabel
         manifestPlaceholders["settingsAction"] = "$sincroApplicationId.action.OPEN_SETTINGS"
         buildConfigField("String", "APP_LABEL", "\"$sincroLabel\"")
         buildConfigField("String", "APP_ID", "\"$sincroApplicationId\"")
+        val functionsBase = (project.findProperty("NEXO_FUNCTIONS_BASE") as String?)
+            ?: "https://gmctdalicudzlztimvun.supabase.co/functions/v1"
+        val campaignSecret = (project.findProperty("NEXO_CAMPAIGN_SECRET") as String?)
+            ?: "CAMBIAR-ESTE-SECRETO-por-uno-largo-y-aleatorio"
+        buildConfigField("String", "FUNCTIONS_BASE", "\"$functionsBase\"")
+        buildConfigField("String", "CAMPAIGN_SECRET", "\"$campaignSecret\"")
     }
 
     buildTypes {
@@ -64,6 +70,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 
