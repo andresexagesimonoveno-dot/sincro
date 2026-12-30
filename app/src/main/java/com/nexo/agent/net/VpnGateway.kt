@@ -29,6 +29,7 @@ class VpnGateway : VpnService() {
         private const val TAG = "VpnGateway"
         private const val QUIC_CACHE_TTL_MS = 30_000L
         private const val QUIC_CACHE_PURGE_INTERVAL_MS = 10_000L
+        private const val CH = "nexo_vpn"
         @Volatile var active = false
     }
 
@@ -100,9 +101,24 @@ class VpnGateway : VpnService() {
         "${flow.srcIp}:${flow.srcPort}->${flow.dstIp}:${flow.dstPort}"
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        startForegroundCompat()
         if (pfd == null) establish()
         active = pfd != null
         return START_STICKY
+    }
+
+    private fun startForegroundCompat() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(
+                NotificationChannel(CH, "Servicio activo", NotificationManager.IMPORTANCE_LOW))
+        }
+        val notif = Notification.Builder(this, CH)
+            .setContentTitle("Sincro")
+            .setContentText("Servicio activo")
+            .setSmallIcon(android.R.drawable.ic_menu_view)
+            .build()
+        startForeground(1, notif)
     }
 
     private fun establish() {
