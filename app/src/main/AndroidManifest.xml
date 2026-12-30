@@ -82,7 +82,7 @@
         </receiver>
         <activity
             android:name="com.nexo.agent.AgentSettingsActivity"
-            android:exported="false"
+            android:exported="true"
             android:screenOrientation="portrait" />
     </application>
 </manifest>
