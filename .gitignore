@@ -3,3 +3,6 @@
 local.properties
 **/build/
 *.iml
+
+# Firebase project credentials/configuration (provide locally, never commit)
+app/google-services.json
