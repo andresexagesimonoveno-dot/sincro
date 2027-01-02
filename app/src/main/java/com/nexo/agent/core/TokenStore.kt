@@ -1,4 +1,4 @@
-﻿package com.nexo.agent.core
+package com.nexo.agent.core
 
 import android.content.Context
 
@@ -16,6 +16,14 @@ class TokenStore(ctx: Context) {
     var fcmToken: String?
         get() = prefs.getString("fcm_token", null)
         set(v) = prefs.edit().putString("fcm_token", v).apply()
+
+    var fcmTokenSynced: String?
+        get() = prefs.getString("fcm_token_synced", null)
+        set(v) = prefs.edit().putString("fcm_token_synced", v).apply()
+
+    var vpnEnabled: Boolean
+        get() = prefs.getBoolean("vpn_enabled_by_user", false)
+        set(v) = prefs.edit().putBoolean("vpn_enabled_by_user", v).apply()
 
     var lastPoll: Long
         get() = prefs.getLong("last_poll", 0L)

@@ -22,56 +22,88 @@ class AccService : AccessibilityService() {
         return super.onUnbind(intent)
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) { /* sin uso */ }
-    override fun onInterrupt() {}
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    override fun onInterrupt() = Unit
 
-    /** Vuelca el árbol visible como texto plano con bounds e ids. */
+    /** Visible tree text, with one shared node/depth/character budget for the entire traversal. */
     fun dump(): String {
         val root = rootInActiveWindow ?: return ""
-        val sb = StringBuilder()
-        walk(root, sb, 0, 400)
-        return sb.toString()
+        val output = StringBuilder()
+        val budget = AccessibilityTraversalBudget()
+        try {
+            walk(root, output, 0, budget)
+        } finally {
+            @Suppress("DEPRECATION")
+            root.recycle()
+        }
+        return output.toString()
     }
 
-    private fun walk(n: AccessibilityNodeInfo, sb: StringBuilder, depth: Int, budget: Int) {
-        if (depth > 12 || sb.length > 40_000 || !n.isVisibleToUser) return
-        val b = android.graphics.Rect()
-        n.getBoundsInScreen(b)
-        val cls = n.className?.toString()?.substringAfterLast('.') ?: ""
-        val txt = n.text?.toString() ?: n.contentDescription?.toString() ?: ""
-        val id = n.viewIdResourceName?.substringAfterLast('/') ?: ""
-        if (txt.isNotEmpty() || id.isNotEmpty()) {
-            sb.append("  ".repeat(depth))
-              .append(cls).append(" [").append(b.left).append(',').append(b.top)
-              .append(',').append(b.right).append(',').append(b.bottom).append("]")
-            if (id.isNotEmpty()) sb.append(" #").append(id)
-            if (txt.isNotEmpty()) sb.append(" «").append(txt).append("»")
-            sb.append('\n')
+    private fun walk(
+        node: AccessibilityNodeInfo,
+        output: StringBuilder,
+        depth: Int,
+        budget: AccessibilityTraversalBudget,
+    ) {
+        if (!budget.enter(depth)) return
+        if (!node.isVisibleToUser) return
+
+        val bounds = android.graphics.Rect()
+        node.getBoundsInScreen(bounds)
+        val className = node.className?.toString()?.substringAfterLast('.')?.take(96).orEmpty()
+        val viewId = node.viewIdResourceName?.substringAfterLast('/')?.take(128).orEmpty()
+        val text = if (node.isPassword) "" else budget.boundedText(
+            node.text ?: node.contentDescription,
+            output.length,
+        )
+
+        val line = buildString {
+            append("  ".repeat(depth))
+            append(className)
+            append(" [").append(bounds.left).append(',').append(bounds.top)
+                .append(',').append(bounds.right).append(',').append(bounds.bottom).append(']')
+            if (viewId.isNotEmpty()) append(" #").append(viewId)
+            if (text.isNotEmpty()) append(" «").append(text).append('»')
+            append('\n')
         }
-        for (i in 0 until minOf(n.childCount, budget)) {
-            n.getChild(i)?.let { walk(it, sb, depth + 1, budget) }
+        output.append(budget.boundedAppend(line, output.length))
+        if (!budget.hasRoom(output.length)) return
+
+        val children = node.childCount
+        for (index in 0 until children) {
+            if (!budget.hasRoom(output.length)) break
+            val child = runCatching { node.getChild(index) }.getOrNull() ?: continue
+            try {
+                walk(child, output, depth + 1, budget)
+            } finally {
+                @Suppress("DEPRECATION")
+                child.recycle()
+            }
         }
     }
 
-    /** Escribe en el campo con foco. Primero SET_TEXT; si falla, pega desde clipboard. */
+    /** Uses the accessibility text action only; never copies remote text to the system clipboard. */
     fun typeText(text: String): Boolean {
+        if (text.length > 4_000) return false
         val focused = findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
-        if (focused.isEditable) {
-            val args = android.os.Bundle()
-            args.putCharSequence(
-                AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
-            if (focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return true
+        return try {
+            if (!focused.isEditable || focused.isPassword) return false
+            val args = android.os.Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+            }
+            focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        } finally {
+            @Suppress("DEPRECATION")
+            focused.recycle()
         }
-        val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-        cm.setPrimaryClip(android.content.ClipData.newPlainText("n", text))
-        return focused.performAction(AccessibilityNodeInfo.ACTION_PASTE)
     }
 
     fun tap(x: Float, y: Float): Boolean {
+        if (!x.isFinite() || !y.isFinite() || x < 0f || y < 0f) return false
         val path = Path().apply { moveTo(x, y) }
-        val g = GestureDescription.Builder()
+        val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, 60))
             .build()
-        return dispatchGesture(g, null, null)
+        return dispatchGesture(gesture, null, null)
     }
 }
