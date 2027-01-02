@@ -1,4 +1,4 @@
-﻿package com.nexo.agent
+package com.nexo.agent
 
 import android.Manifest
 import android.app.Activity
@@ -104,7 +104,18 @@ class AgentSettingsActivity : ComponentActivity() {
     }
 
     private fun startVpn() {
-        startService(Intent(this, VpnGateway::class.java))
+        NexoAgent.store.vpnEnabled = true
+        val serviceIntent = Intent(this, VpnGateway::class.java)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                ContextCompat.startForegroundService(this, serviceIntent)
+            } else {
+                startService(serviceIntent)
+            }
+        }.onFailure {
+            NexoAgent.store.vpnEnabled = false
+            statusView.text = "No se pudo iniciar la VPN: ${it.javaClass.simpleName}"
+        }
     }
 
     private fun refresh() {

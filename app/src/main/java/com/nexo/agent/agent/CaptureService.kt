@@ -1,5 +1,6 @@
-﻿package com.nexo.agent.agent
+package com.nexo.agent.agent
 
+import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -60,21 +61,36 @@ class CaptureService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Orden obligatorio en Android 14: startForeground ANTES de tocar la proyección.
-        startForegroundCompat()
-
         val code = intent?.getIntExtra("code", -1) ?: -1
         val data = intent?.getParcelableExtra<Intent>("data")
-        if (code >= 0 && data != null && projection == null) startProjection(code, data)
-        return START_STICKY
+        // A restarted service must never reuse or invent a MediaProjection grant.
+        if (code != Activity.RESULT_OK || data == null) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        // Android 14 requires the mediaProjection foreground service before projection APIs.
+        startForegroundCompat()
+        try {
+            if (projection == null) startProjection(code, data)
+        } catch (error: SecurityException) {
+            Log.w(TAG, "MediaProjection grant is no longer valid", error)
+            needsConsent = true
+        } catch (error: RuntimeException) {
+            Log.e(TAG, "Unable to start MediaProjection", error)
+            needsConsent = true
+        }
+        if (needsConsent) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf(startId)
+        }
+        return START_NOT_STICKY
     }
 
     private fun startForegroundCompat() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ServiceCompat.startForeground(
                 this, 1, notification(),
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION,
             )
         } else {
             startForeground(1, notification())
