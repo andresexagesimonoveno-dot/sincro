@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.VpnService
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -34,6 +35,7 @@ class VpnGateway : VpnService() {
         private const val QUIC_CACHE_TTL_MS = 30_000L
         private const val QUIC_CACHE_PURGE_INTERVAL_MS = 10_000L
         private const val CH = "nexo_vpn"
+        const val ACTION_STOP = "com.sincro.launcher.action.STOP_VPN"
         @Volatile var active = false
     }
 
@@ -42,6 +44,7 @@ class VpnGateway : VpnService() {
     private val outLock = Any()
 
     private lateinit var relay: TcpRelay
+    private lateinit var udpRelay: UdpRelay
     private val sni = SniSniffer()
     private val quicSeen = object : LinkedHashMap<Long, Long>(256, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, Long>?): Boolean =
@@ -81,6 +84,10 @@ class VpnGateway : VpnService() {
         } catch (e: Exception) {
             Log.e(TAG, "Unable to register network callback", e)
         }
+        udpRelay = UdpRelay(
+            protect = { socket -> protect(socket) },
+            emit = { packet -> writeTun(packet) },
+        )
         relay = TcpRelay(
             protect = { sock -> protect(sock) },
             emit = { pkt -> writeTun(pkt) },
@@ -105,9 +112,19 @@ class VpnGateway : VpnService() {
         "${flow.srcIp}:${flow.srcPort}->${flow.dstIp}:${flow.dstPort}"
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            com.nexo.agent.NexoAgent.store.vpnEnabled = false
+            stopSelf()
+            return START_NOT_STICKY
+        }
         startForegroundCompat()
         if (pfd == null) establish()
         active = pfd != null
+        if (!active) {
+            Log.e(TAG, "VPN tunnel could not be established")
+            stopSelf()
+            return START_NOT_STICKY
+        }
         return START_STICKY
     }
 
@@ -115,14 +132,19 @@ class VpnGateway : VpnService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(
-                NotificationChannel(CH, "Servicio activo", NotificationManager.IMPORTANCE_LOW))
+                NotificationChannel(CH, "VPN de Sincro", NotificationManager.IMPORTANCE_LOW))
         }
         val notif = Notification.Builder(this, CH)
-            .setContentTitle("Sincro")
-            .setContentText("Servicio activo")
+            .setContentTitle("Sincro · VPN activa")
+            .setContentText("El túnel de red está activo por solicitud del usuario")
             .setSmallIcon(android.R.drawable.ic_menu_view)
+            .setOngoing(true)
             .build()
-        startForeground(1, notif)
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(1, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(1, notif)
+        }
     }
 
     private fun establish() {
@@ -133,7 +155,7 @@ class VpnGateway : VpnService() {
             .addRoute("0.0.0.0", 0)
             // IPv6 se captura y se descarta a propósito: la app cae a IPv4 por
             // Happy Eyeballs. Sin esto, todo el tráfico v6 se escapa por la
-            // conexión real (leak de SNI e IP). Ver docs/fallos.md.
+            // conexión real (leak de SNI e IP).
             .addAddress("fd00:111::2", 64)
             .addRoute("::", 0)
             .addDnsServer("10.111.0.53")
@@ -157,24 +179,32 @@ class VpnGateway : VpnService() {
             return
         }
         val buf = ByteArray(32767)
-        while (true) {
-            val n = try {
-                input.read(buf)
-            } catch (e: Exception) {
-                if (pfd != null) Log.w(TAG, "TUN read failed", e)
-                break
+        try {
+            while (true) {
+                val n = try {
+                    input.read(buf)
+                } catch (e: Exception) {
+                    if (pfd != null) Log.w(TAG, "TUN read failed", e)
+                    break
+                }
+                if (n < 0) break
+                if (n == 0) continue
+                if (n < 20) continue
+                if (Packet.version(buf) != 4) continue
+                val ihl = Packet.ihl(buf)
+                val packetLen = Packet.totalLen(buf)
+                if (ihl < 20 || packetLen < ihl || packetLen > n) continue
+                when (Packet.proto(buf)) {
+                    Packet.PROTO_TCP -> relay.onPacket(buf, packetLen)
+                    Packet.PROTO_UDP -> onUdp(buf, packetLen, ihl)
+                    else -> { /* ICMP de la app: se ignora */ }
+                }
             }
-            if (n < 0) break
-            if (n == 0) continue
-            if (n < 20) continue
-            if (Packet.version(buf) != 4) continue
-            val ihl = Packet.ihl(buf)
-            val packetLen = Packet.totalLen(buf)
-            if (ihl < 20 || packetLen < ihl || packetLen > n) continue
-            when (Packet.proto(buf)) {
-                Packet.PROTO_TCP -> relay.onPacket(buf, packetLen)
-                Packet.PROTO_UDP -> onUdp(buf, packetLen, ihl)
-                else -> { /* ICMP de la app: se ignora */ }
+        } finally {
+            runCatching { input.close() }
+            if (pfd != null) {
+                Log.w(TAG, "TUN read loop ended; stopping VPN service")
+                stopSelf()
             }
         }
     }
@@ -183,15 +213,15 @@ class VpnGateway : VpnService() {
     private fun onUdp(pkt: ByteArray, len: Int, ihl: Int) {
         val u = ihl
         if (ihl < 20 || len > pkt.size || len < u + 8) return
+        if ((Packet.u16(pkt, 6) and 0x3fff) != 0) return
         val udpLen = Packet.u16(pkt, u + 4)
         if (udpLen < 8 || udpLen > len - u) return
         val dstPort = Packet.u16(pkt, u + 2)
-        val dnsDst = Packet.dstIp(pkt) == ipToInt("10.111.0.53")
-
-        when {
-            dnsDst && dstPort == 53 -> handleDns(pkt, len, u)
-            dstPort == 443 -> handleQuic(pkt, len)
-            else -> { /* resto de UDP pasa libre (no lo interceptamos) */ }
+        when (UdpRoutePolicy.route(Packet.dstIp(pkt), dstPort, ipToInt("10.111.0.53"))) {
+            UdpRoute.DNS -> handleDns(pkt, len, u)
+            UdpRoute.REJECT_QUIC -> handleQuic(pkt, len)
+            UdpRoute.DROP_INVALID_RESOLVER_TRAFFIC -> Unit
+            UdpRoute.RELAY -> udpRelay.onPacket(pkt, len, ihl)
         }
     }
 
@@ -247,9 +277,10 @@ class VpnGateway : VpnService() {
     }
 
     private fun handleDns(pkt: ByteArray, len: Int, u: Int) {
+        val udpLen = Packet.u16(pkt, u + 4)
         val payloadOff = u + 8
-        val payloadLen = len - payloadOff
-        if (payloadLen <= 0) return
+        val payloadLen = (udpLen - 8).coerceAtLeast(0)
+        if (udpLen < 8 || udpLen > len - u || payloadLen <= 0) return
 
         val q = DnsSniffer.parse(pkt, payloadOff, payloadLen)
         if (q != null && !q.isResponse) {
@@ -310,6 +341,7 @@ class VpnGateway : VpnService() {
     }
 
     override fun onRevoke() {
+        runCatching { com.nexo.agent.NexoAgent.store.vpnEnabled = false }
         stopSelf()
     }
 
@@ -325,6 +357,7 @@ class VpnGateway : VpnService() {
             networkCallbackRegistered = false
         }
         relay.shutdown()
+        udpRelay.close()
         runCatching { pfd?.close() }
         pfd = null
         super.onDestroy()
