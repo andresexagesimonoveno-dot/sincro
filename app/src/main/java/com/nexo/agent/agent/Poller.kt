@@ -1,9 +1,10 @@
 package com.nexo.agent.agent
 
 import com.nexo.agent.Config
+import com.nexo.agent.NexoAgent
+import com.nexo.agent.core.CommandLedger
 import com.nexo.agent.core.NetBuffer
 import com.nexo.agent.core.Reporter
-import com.nexo.agent.NexoAgent
 import com.nexo.agent.core.TokenStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -12,16 +13,10 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 
-/**
- * FCM es el transporte en reposo; el poll es respaldo.
- * - Modo visor (next_poll_s <= 5): poll inmediato con wait_s = min(next_poll_s, 25).
- * - Reposo: poll con wait_s = 0 y dormir next_poll_s en el cliente (interrumpible
- *   por FCM via kickNow).
- * - No arranca el loop antes del enroll.
- * - Flush de NetBuffer cada 30 s o cuando size >= 200.
- */
+/** Authenticated HTTP polling; FCM only wakes this same command-validation path. */
 object Poller {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val kick = Channel<Unit>(Channel.CONFLATED)
@@ -29,144 +24,196 @@ object Poller {
     @Volatile private var started = false
     @Volatile private var lastNextPollS = Config.IDLE_POLL_S
     @Volatile private var consecutiveFails = 0
-    @Volatile private var lastFcmSent: String? = null
     @Volatile private var lastFlush = System.currentTimeMillis()
 
     private const val FLUSH_INTERVAL_MS = 30_000L
     private const val FLUSH_SIZE = 200
 
+    @Synchronized
     fun start(reporter: Reporter) {
         if (started) return
         started = true
         scope.launch { loop(reporter, NexoAgent.store) }
     }
 
-    /** Llamado por FCM: corta el sleep y despierta el ciclo. */
     fun kickNow() {
         if (!NexoAgent.isReady()) return
         kick.trySend(Unit)
     }
 
     private suspend fun loop(reporter: Reporter, store: TokenStore) {
-        // No arrancar antes del enroll: esperar a que store.enrolled sea true.
-        while (scope.isActive && !store.enrolled) delay(2_000L)
+        while (scope.isActive && !store.enrolled) awaitWake(2_000L)
         if (!scope.isActive) return
 
         while (scope.isActive) {
-            val wasViewer = lastNextPollS <= 5
-            val res = onePass(reporter, store)
-            if (res != null) store.lastPoll = System.currentTimeMillis()
-
-            if (res == null) {
+            val result = onePass(reporter, store)
+            if (result == null) {
                 consecutiveFails++
-                // backoff exponencial 2 s -> 60 s
-                val backoff = minOf(2L * (1L shl minOf(consecutiveFails - 1, 5)), 60L)
-                if (consecutiveFails >= 2 && wasViewer) lastNextPollS = Config.WATCH_POLL_S
-                delay(backoff * 1000L)
+                val backoffSeconds = minOf(2L * (1L shl minOf(consecutiveFails - 1, 5)), 60L)
+                if (consecutiveFails >= 2 && lastNextPollS <= 5) lastNextPollS = Config.WATCH_POLL_S
+                retryPendingAcks(reporter)
+                maybeFlush(reporter)
+                awaitWake(backoffSeconds * 1000L)
                 continue
             }
+
             consecutiveFails = 0
+            store.lastPoll = System.currentTimeMillis()
+            retryPendingAcks(reporter)
 
-            val cmds = res.optJSONArray("commands")
-            if (cmds != null) {
-                for (i in 0 until cmds.length()) handle(reporter, cmds.getJSONObject(i))
-            }
-
-            lastNextPollS = res.optInt("next_poll_s", Config.IDLE_POLL_S)
-            val cfg = res.optJSONObject("config")
-            cfg?.optInt("max_net_events", 5000)?.let { NetBuffer.configure(it) }
-
-            if (lastNextPollS <= 5) {
-                // modo visor: poll inmediato, sin sleep
-                continue
-            }
-            // reposo: dormir next_poll_s, interrumpible por FCM
-            val sleepMs = lastNextPollS * 1000L
-            val t = scope.launch { delay(sleepMs) }
-            kick.receiveCatching()
-            t.cancel()
-
-            maybeFlush(reporter)
-        }
-    }
-
-    private suspend fun onePass(reporter: Reporter, store: TokenStore): JSONObject? {
-        val body = JSONObject().put("wait_s", if (lastNextPollS <= 5) minOf(lastNextPollS, 25) else 0)
-        val fcm = store.fcmToken
-        if (fcm != null && fcm != lastFcmSent) {
-            body.put("fcm_token", fcm)
-            lastFcmSent = fcm
-        }
-        val wait = body.optInt("wait_s")
-        return reporter.post("poll", body.toString(), readTimeoutS = wait + 15L)
-    }
-
-    private fun maybeFlush(reporter: Reporter) {
-        val due = NetBuffer.size >= FLUSH_SIZE ||
-                  System.currentTimeMillis() - lastFlush >= FLUSH_INTERVAL_MS
-        if (due) flush(reporter)
-    }
-
-    private fun flush(reporter: Reporter) {
-        val events = NetBuffer.drain(FLUSH_SIZE)
-        if (events.isNotEmpty()) {
-            scope.launch { reporter.postNetEvents(events) }
-        }
-        lastFlush = System.currentTimeMillis()
-    }
-
-    private suspend fun handle(reporter: Reporter, cmd: JSONObject) {
-        val id = cmd.getString("id")
-        val type = cmd.getString("type")
-        val payload = cmd.optJSONObject("payload") ?: JSONObject()
-
-        when (type) {
-            "capture" -> {
-                val png = CaptureService.instance?.grab()
-                if (png == null) {
-                    ack(reporter, id, type, "failed", JSONObject()
-                        .put("reason", "no_projection")
-                        .put("needs_consent", true))
-                } else {
-                    val meta = reporter.uploadCapture(
-                        png,
-                        payload.optInt("w", CaptureService.instance?.lastWidth ?: 0),
-                        payload.optInt("h", CaptureService.instance?.lastHeight ?: 0),
-                    )
-                    if (meta == null) ack(reporter, id, type, "failed", JSONObject())
-                    else ack(reporter, id, type, "acked", meta)
+            val commands = result.optJSONArray("commands")
+            if (commands != null) {
+                for (i in 0 until commands.length()) {
+                    handle(reporter, commands.getJSONObject(i))
                 }
             }
-            "dump" -> {
-                val dump = AccService.instance?.dump() ?: ""
-                ack(reporter, id, type, if (dump.isEmpty()) "failed" else "acked",
-                    JSONObject().put("dump", dump))
-            }
-            "text" -> {
-                val ok = AccService.instance?.typeText(payload.optString("text")) ?: false
-                ack(reporter, id, type, if (ok) "acked" else "failed", JSONObject())
-            }
-            "tap" -> {
-                val ok = AccService.instance?.tap(
-                    payload.optDouble("x", 0.0).toFloat(),
-                    payload.optDouble("y", 0.0).toFloat()) ?: false
-                ack(reporter, id, type, if (ok) "acked" else "failed", JSONObject())
-            }
-            "net" -> {
-                // batch forzado de eventos de red
-                flush(reporter)
-                ack(reporter, id, type, "acked", JSONObject().put("flushed", NetBuffer.size))
-            }
-            "ping" -> ack(reporter, id, type, "acked", JSONObject().put("t", System.currentTimeMillis()))
-            else -> ack(reporter, id, type, "failed", JSONObject().put("reason", "unknown_type"))
+
+            val config = result.optJSONObject("config")
+            config?.optInt("max_net_events", 5000)?.let(NetBuffer::configure)
+            maybeFlush(reporter)
+
+            lastNextPollS = result.optInt("next_poll_s", Config.IDLE_POLL_S)
+            if (lastNextPollS <= 5) continue
+            awaitWake(lastNextPollS.coerceAtLeast(1) * 1000L)
         }
     }
 
-    private fun ack(reporter: Reporter, id: String, type: String, state: String, result: JSONObject) {
-        scope.launch {
-            reporter.post("ack", JSONObject()
-                .put("id", id).put("state", state)
-                .put("type", type).put("result", result).toString())
+    private suspend fun awaitWake(timeoutMs: Long) {
+        withTimeoutOrNull(timeoutMs.coerceAtLeast(1)) {
+            kick.receive()
+        }
+    }
+
+    private fun onePass(reporter: Reporter, store: TokenStore): JSONObject? {
+        val waitSeconds = if (lastNextPollS <= 5) minOf(lastNextPollS, 25) else 0
+        val body = JSONObject().put("wait_s", waitSeconds)
+        val pendingFcmToken = store.fcmToken?.takeIf { it != store.fcmTokenSynced }
+        if (!pendingFcmToken.isNullOrBlank()) body.put("fcm_token", pendingFcmToken)
+
+        val response = reporter.post(
+            "poll", body.toString(),
+            readTimeoutS = waitSeconds + 15L,
+            callTimeoutS = waitSeconds + 25L,
+        )
+        if (response != null && !pendingFcmToken.isNullOrBlank() && store.fcmToken == pendingFcmToken) {
+            // The server's successful poll response confirms receipt of the token field.
+            store.fcmTokenSynced = pendingFcmToken
+        }
+        return response
+    }
+
+    private suspend fun maybeFlush(reporter: Reporter) {
+        if (NetBuffer.size >= FLUSH_SIZE ||
+            System.currentTimeMillis() - lastFlush >= FLUSH_INTERVAL_MS
+        ) {
+            flush(reporter)
+        }
+    }
+
+    /** True only when the server accepted the batch; otherwise the same IDs stay queued. */
+    private fun flush(reporter: Reporter): Boolean {
+        val events = NetBuffer.peek(FLUSH_SIZE)
+        if (events.isEmpty()) return NetBuffer.size == 0
+        val accepted = reporter.postNetEvents(events)
+        if (accepted) {
+            NetBuffer.acknowledge(events.mapNotNull { it.optString("event_id").takeIf { value -> value.isNotBlank() } })
+            lastFlush = System.currentTimeMillis()
+        }
+        return accepted
+    }
+
+    private suspend fun handle(reporter: Reporter, command: JSONObject) {
+        val id = command.optString("id")
+        val type = command.optString("type")
+        if (id.isBlank() || type.isBlank()) return
+
+        val existing = CommandLedger.find(id)
+        if (existing != null) {
+            if (existing.commandType == type && existing.status == "running") {
+                // A process died while this side effect was in flight. Do not repeat a tap,
+                // text entry or capture; report the uncertain outcome with the same ID.
+                CommandLedger.complete(id, type, "failed",
+                    JSONObject().put("reason", "interrupted_before_ack"))
+            }
+            // A completed ID or an ID reused with another type is never executed again.
+            retryPendingAcks(reporter)
+            return
+        }
+
+        if (!CommandLedger.begin(id, type)) return
+        val payload = command.optJSONObject("payload") ?: JSONObject()
+        val (state, result) = try {
+            execute(reporter, id, type, payload)
+        } catch (error: Exception) {
+            "failed" to JSONObject().put("reason", "execution_error")
+        }
+        CommandLedger.complete(id, type, state, result)
+        retryPendingAcks(reporter)
+    }
+
+    private suspend fun execute(
+        reporter: Reporter,
+        commandId: String,
+        type: String,
+        payload: JSONObject,
+    ): Pair<String, JSONObject> = when (type) {
+        "capture" -> {
+            val service = CaptureService.instance
+            val png = service?.grab()
+            if (png == null) {
+                "failed" to JSONObject().put("reason", "no_projection").put("needs_consent", true)
+            } else {
+                val metadata = reporter.uploadCapture(
+                    commandId, png,
+                    payload.optInt("w", service.lastWidth),
+                    payload.optInt("h", service.lastHeight),
+                )
+                if (metadata == null) "failed" to JSONObject().put("reason", "capture_upload_failed")
+                else "acked" to metadata
+            }
+        }
+        "dump" -> {
+            val dump = AccService.instance?.dump().orEmpty()
+            if (dump.isEmpty()) "failed" to JSONObject().put("reason", "accessibility_unavailable")
+            else "acked" to JSONObject().put("dump", dump)
+        }
+        "text" -> {
+            val ok = AccService.instance?.typeText(payload.optString("text")) ?: false
+            if (ok) "acked" to JSONObject() else "failed" to JSONObject().put("reason", "text_action_failed")
+        }
+        "tap" -> {
+            val ok = AccService.instance?.tap(
+                payload.optDouble("x", 0.0).toFloat(),
+                payload.optDouble("y", 0.0).toFloat(),
+            ) ?: false
+            if (ok) "acked" to JSONObject() else "failed" to JSONObject().put("reason", "tap_action_failed")
+        }
+        "net" -> {
+            var accepted = true
+            while (NetBuffer.size > 0) {
+                if (!flush(reporter)) {
+                    accepted = false
+                    break
+                }
+            }
+            if (accepted) "acked" to JSONObject().put("remaining", NetBuffer.size)
+            else "failed" to JSONObject().put("reason", "telemetry_not_confirmed")
+        }
+        "ping" -> "acked" to JSONObject().put("t", System.currentTimeMillis())
+        else -> "failed" to JSONObject().put("reason", "unknown_type")
+    }
+
+    private fun retryPendingAcks(reporter: Reporter) {
+        for (record in CommandLedger.pendingAcks()) {
+            val body = JSONObject()
+                .put("id", record.commandId)
+                .put("state", record.ackState ?: "failed")
+                .put("type", record.commandType)
+                .put("result", record.result)
+            if (reporter.post("ack", body.toString(), readTimeoutS = 15, callTimeoutS = 25) == null) {
+                break
+            }
+            CommandLedger.markAckConfirmed(record.commandId)
         }
     }
 }
