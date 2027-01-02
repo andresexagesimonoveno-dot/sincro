@@ -24,7 +24,9 @@ class Reporter(private val store: TokenStore) {
     fun post(
         path: String,
         body: String,
+        connectTimeoutS: Long = 15,
         readTimeoutS: Long = 35,
+        writeTimeoutS: Long = 30,
         callTimeoutS: Long = (readTimeoutS + 10).coerceAtLeast(15),
     ): JSONObject? {
         val token = store.deviceToken ?: return null
@@ -33,12 +35,20 @@ class Reporter(private val store: TokenStore) {
             .header("x-device-token", token)
             .post(body.toRequestBody(JSON))
             .build()
-        return executeJson(req, readTimeoutS, callTimeoutS)
+        return executeJson(req, connectTimeoutS, readTimeoutS, writeTimeoutS, callTimeoutS)
     }
 
-    private fun executeJson(request: Request, readTimeoutS: Long, callTimeoutS: Long): JSONObject? {
+    private fun executeJson(
+        request: Request,
+        connectTimeoutS: Long,
+        readTimeoutS: Long,
+        writeTimeoutS: Long,
+        callTimeoutS: Long,
+    ): JSONObject? {
         val client = http.newBuilder()
+            .connectTimeout(connectTimeoutS.coerceAtLeast(1), TimeUnit.SECONDS)
             .readTimeout(readTimeoutS.coerceAtLeast(1), TimeUnit.SECONDS)
+            .writeTimeout(writeTimeoutS.coerceAtLeast(1), TimeUnit.SECONDS)
             .callTimeout(callTimeoutS.coerceAtLeast(1), TimeUnit.SECONDS)
             .build()
         return runCatching {
@@ -69,6 +79,7 @@ class Reporter(private val store: TokenStore) {
                 .build()
 
             val uploadClient = http.newBuilder()
+                .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(45, TimeUnit.SECONDS)
                 .writeTimeout(45, TimeUnit.SECONDS)
                 .callTimeout(90, TimeUnit.SECONDS)
